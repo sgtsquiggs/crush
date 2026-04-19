@@ -398,13 +398,26 @@ func (m *Models) setProviderItems() error {
 		}
 	}
 
-	// Move "Charm Hyper" to first position.
-	// (But still after recent models and custom providers).
+	// Sort providers: configured providers first, then unconfigured.
+	// "Charm Hyper" is moved to first position among configured providers.
 	slices.SortStableFunc(m.providers, func(a, b catwalk.Provider) int {
-		switch {
-		case a.ID == "hyper":
+		// Always put "hyper" first
+		if a.ID == "hyper" {
 			return -1
-		case b.ID == "hyper":
+		}
+		if b.ID == "hyper" {
+			return 1
+		}
+
+		// Check if providers are configured (exist in cfg.Providers and not disabled)
+		_, aConfigured := cfg.Providers.Get(string(a.ID))
+		_, bConfigured := cfg.Providers.Get(string(b.ID))
+
+		// Configured providers come first
+		switch {
+		case aConfigured && !bConfigured:
+			return -1
+		case !aConfigured && bConfigured:
 			return 1
 		default:
 			return 0
