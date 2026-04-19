@@ -359,6 +359,20 @@ func (m *Models) setProviderItems() error {
 		return fmt.Errorf("failed to get providers: %w", err)
 	}
 
+	// Get provider whitelist from config
+	var providerWhitelist []string
+	if cfg.Options != nil {
+		providerWhitelist = cfg.Options.ProviderWhitelist
+	}
+
+	// Helper function to check if a provider is in the whitelist
+	isProviderWhitelisted := func(providerID string) bool {
+		if len(providerWhitelist) == 0 {
+			return true // No whitelist means all providers are allowed
+		}
+		return slices.Contains(providerWhitelist, providerID)
+	}
+
 	containsProviderFunc := func(id string) func(p catwalk.Provider) bool {
 		return func(p catwalk.Provider) bool {
 			return p.ID == catwalk.InferenceProvider(id)
@@ -370,6 +384,11 @@ func (m *Models) setProviderItems() error {
 	groups := []ModelGroup{}
 	for id, p := range cfg.Providers.Seq2() {
 		if p.Disable {
+			continue
+		}
+
+		// Check if provider is in the whitelist
+		if !isProviderWhitelisted(id) {
 			continue
 		}
 
@@ -415,6 +434,11 @@ func (m *Models) setProviderItems() error {
 	for _, provider := range m.providers {
 		providerID := string(provider.ID)
 		if addedProviders[providerID] {
+			continue
+		}
+
+		// Check if provider is in the whitelist
+		if !isProviderWhitelisted(providerID) {
 			continue
 		}
 
